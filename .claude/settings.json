@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python rag/ingest.py)",
+      "Bash(python -c \"from rag.retriever import retrieve; results = retrieve\\('frequency deviation hydro response'\\); print\\(f'Retrieved {len\\(results\\)} chunks'\\); print\\('Sample:', results[0][:100] if results else 'No results'\\)\")",
+      "Bash(timeout 30 python -c ':*)",
+      "Bash(timeout 60 python -c ':*)"
+    ]
+  }
+}

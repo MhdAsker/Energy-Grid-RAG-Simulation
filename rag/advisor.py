@@ -7,17 +7,36 @@ class GridAdvisorAgent:
     by consulting ENTSO-E and German grid standards.
     Triggered when simulation agents take action.
     """
-    
+
     def __init__(self):
         # Uses ANTHROPIC_API_KEY from environment variables
         self.client = anthropic.Anthropic()
         self.explanation_log = []
+        self._explanation_cache = {}  # Cache explanations to avoid duplicate LLM calls
     
     def explain_event(self, grid_state, agent_action) -> str:
         """
         Called when GridOperator or RenewableAggregator acts.
         Returns a plain-English explanation grounded in real standards.
         """
+        # Extract action string for caching
+        if isinstance(agent_action, str):
+            action_str = agent_action
+        else:
+            action_str = getattr(agent_action, 'action', str(agent_action))
+
+        # Check cache for similar actions
+        cache_key = action_str.split()[0] if action_str else "unknown"
+        if cache_key in self._explanation_cache:
+            explanation = self._explanation_cache[cache_key]
+            self.explanation_log.append({
+                "step": grid_state.step,
+                "hour": grid_state.hour,
+                "action": action_str,
+                "explanation": explanation + " (cached)"
+            })
+            return explanation
+
         # Build targeted query from what just happened
         query = self._build_query(grid_state, agent_action)
         
@@ -81,6 +100,11 @@ Use simple language. Include the German technical term where relevant."""
             "action": action_str,
             "explanation": explanation
         })
+
+        # Cache the explanation for similar actions
+        if cache_key and cache_key not in self._explanation_cache:
+            self._explanation_cache[cache_key] = explanation
+
         return explanation
     
     def _build_query(self, state, action) -> str:

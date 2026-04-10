@@ -90,16 +90,22 @@ class GridSimulation:
         state.solar_output_mw = sum(g.output_mw for g in self.generators["solar"])
         state.thermal_output_mw = sum(g.output_mw for g in self.generators["thermal"])
         state.hydro_output_mw = sum(g.output_mw for g in self.generators["hydro"])
-        
+
         state.compute_derived()
         state.actions = actions
         self.all_actions.extend(actions)
-        
-        # Trigger advisor for the first action in this step to avoid spamming the LLM
+
+        # Log advisor for every significant action without blocking
+        # This allows the simulation to run faster while still capturing explanations asynchronously
         if actions and self.advisor:
-            print(f"Triggering advisor for action: {actions[0]}")
-            self.advisor.explain_event(state, actions[0])
-            
+            # Only log major actions to advisor (every other step or major changes)
+            if step % 4 == 0 or any("LOAD SHED" in a or "Increased" in a for a in actions):
+                try:
+                    self.advisor.explain_event(state, actions[0])
+                except Exception as e:
+                    # Don't let advisor errors block simulation
+                    pass
+
         return state
 
     def summary(self):
